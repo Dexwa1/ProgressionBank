@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MIDI Chord Progression Generator</title>
+    <script src="https://cdn.jsdelivr.net/npm/midi-writer-js@3.2.1/browser/midiwriter.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #121214;
+            color: #e0e0e6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            background-color: #1a1a1e;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+        h1 { color: #ff007f; margin-bottom: 25px; font-weight: 600; }
+        .control-group {
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        select, button {
+            padding: 12px;
+            font-size: 16px;
+            border-radius: 6px;
+            border: none;
+            outline: none;
+        }
+        select {
+            flex: 1;
+            background-color: #2a2a30;
+            color: #fff;
+            cursor: pointer;
+        }
+        button {
+            background-color: #ff007f;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+            flex: 1;
+        }
+        button:hover { background-color: #e00070; }
+        .display-box {
+            background-color: #252529;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+            min-height: 80px;
+        }
+        .chord-list {
+            font-size: 20px;
+            font-weight: bold;
+            color: #00e5ff;
+            letter-spacing: 1px;
+            margin: 10px 0;
+        }
+        .meta-info { font-size: 14px; color: #aaa; }
+        #drag-target {
+            display: none;
+            margin-top: 25px;
+            padding: 20px;
+            background: linear-gradient(135deg, #00e5ff, #ff007f);
+            color: #121214;
+            font-weight: bold;
+            border-radius: 8px;
+            text-decoration: none;
+            cursor: grab;
+            box-shadow: 0 4px 15px rgba(0,229,255,0.3);
+            transition: transform 0.1s;
+        }
+        #drag-target:active { cursor: grabbing; transform: scale(0.98); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Progression Bank V0.1</h1>
+    <h2>40 Unique Progressions in the Bank (40 4 bar, 20 8 bar), (GITHUB LINK), Key Choices for the progressions and Velocities will come in V1.0</h2>
+    
+    <div class="control-group">
+        <select id="genre-select">
+            <option value="rnb">R&B</option>
+            <option value="trap">Trap</option>
+            <option value="soul">Soul</option>
+            <option value="jazz">Jazz</option>
+        </select>
+        
+        <select id="length-select">
+            <option value="4">4 Bars</option>
+            <option value="8">8 Bars</option>
+        </select>
+    </div>
+
+    <button id="generate-btn">Generate Progression</button>
+
+    <div class="display-box">
+        <div class="meta-info" id="progression-index">Select options and click generate</div>
+        <div class="chord-list" id="chord-display">- - - -</div>
+    </div>
+
+    <a id="drag-target" href="#" download="progression.mid"> You can drag this button to your DAW or click to download the midi file!</a>
+</div>
+
+<script>
+// Complete Chord Library Setup
+// MIDI Note Numbers mapping to build specific chords easily
+const CHORDS = {
+    // --- R&B CHORDS ---
+    "Cmin9": ["C3","Eb3","G3","Bb3","D4"], "F13": ["F3","A3","Eb4","G4","D5"], "Bbmaj9": ["Bb2","D3","F3","A3","C4"], "Ebmaj7": ["Eb3","G3","Bb3","D4"],
+    "Abmaj9": ["Ab2","C3","Eb3","G3","Bb3"], "G7alt": ["G3","B3","F4","Ab4","Eb5"], "Cmin11": ["C3","Eb3","G3","Bb3","D4","F4"],
+    "Fmin9": ["F3","Ab3","C4","Eb4","G4"], "Bb7": ["Bb2","D3","F3","Ab3"], "Ebmaj9": ["Eb3","G3","Bb3","D4","F4"], "Amin7b5": ["A3","C4","Eb4","G4"],
+    "D7b9": ["D3","F#3","C4","Eb4"], "Gmin7": ["G3","Bb3","D4","F4"], "C7": ["C3","E3","G3","Bb3"], "Fmaj7": ["F3","A3","C4","E4"],
+    "Dmin9": ["D3","F3","A3","C4","E4"], "G13": ["G3","B3","F4","A4","E5"], "Cmaj9": ["C3","E3","G3","B3","D4"],
+    "Emin7": ["E3","G3","B3","D4"], "Amin9": ["A3","C4","E4","G4","B4"], "D7": ["D3","F#3","A3","C4"],
+    "Dbmaj9": ["Db3","F3","Ab3","C4","Eb4"], "C7#9": ["C3","E3","Bb3","D#4"], "Bmaj7": ["B2","D#3","F#3","A#3"], "Bbmin7": ["Bb2","Db3","F3","Ab3"],
+    
+    // --- TRAP CHORDS ---
+    "Amin": ["A3","C4","E4"], "Fmaj": ["F3","A3","C4"], "Dmin": ["D3","F3","A3"], "Emaj": ["E3","G#3","B3"],
+    "Cmin": ["C3","Eb3","G3"], "Abmaj": ["Ab3","C4","Eb4"], "Fmin": ["F3","Ab3","C4"], "Gmaj": ["G3","B3","D4"],
+    "Emin": ["E3","G3","B3"], "Cmaj": ["C3","E3","G3"], "Bmin": ["B3","D4","F#4"], "F#dim": ["F#3","A3","C4"],
+    "Phryg1": ["A3","Bb3","D4"], "Phryg2": ["G3","Ab3","C4"], "G#min": ["G#3","B3","D#4"], "Emaj7": ["E3","G#3","B3","D#4"],
+    "D#min7b5": ["D#3","F#3","A3","C4"], "A#maj": ["A#3","D4","F4"], "F#maj": ["F#3","A#3","C4"], "C#min": ["C#min","E4","G#4"],
+    
+    // --- SOUL CHORDS ---
+    "Cmaj7": ["C3","E3","G3","B3"], "Amin7": ["A3","C4","E4","G4"], "Dmin7": ["D3","F3","A3","C4"], "G7": ["G3","B3","D4","F4"],
+    "Emin9": ["E3","G3","B3","D4","F#4"], "A7#5": ["A3","C#4","F4","G4"], "D9": ["D3","F#3","C4","E4"], "G13sus": ["G3","C4","F4","A4","E5"],
+    "Fmaj9": ["F3","A3","C4","E4","G4"], "F#dim7": ["F#3","A3","C4","Eb4"], "Gmin9": ["G3","Bb3","D4","F4","A4"], "C9": ["C3","E3","Bb3","D4"],
+    "Bbmaj7": ["Bb3","D4","F4","A4"], "Am7": ["A3","C4","E4","G4"], "Gm7": ["G3","Bb3","D4","F4"], "C7b9": ["C3","E3","Bb3","Db4"],
+    "Abmaj7": ["Ab3","C4","Eb4","G4"], "Dbmaj7": ["Db3","F3","Ab3","C4"], "Bbm9": ["Bb2","Db3","F3","Ab3","C4"], "Eb9": ["Eb3","G3","Db4","F4"],
+
+    // --- JAZZ CHORDS ---
+    "Dmin11": ["D3","F3","A3","C4","E4","G4"], "Db7#11": ["Db3","F3","B3","Eb4","G4"], "Cmaj13": ["C3","E3","B3","D4","A4"],
+    "G7alt": ["G3","B3","F4","Bb4","Eb5"], "Cmaj9#11": ["C3","E3","B3","D4","F#4"], "Amin11": ["A3","C4","E4","G4","D5"], 
+    "D7alt": ["D3","F#3","C4","F4","Bb4"], "Gmaj7": ["G3","B3","D4","F#4"], "F#m7b5": ["F#3","A3","C4","E4"], "B7b9": ["B3","D#4","A4","C5"], 
+    "Emin11": ["E3","G3","B3","D4","F#4","A4"], "A7alt": ["A3","C#4","G4","Bb4","F5"], "Dmaj7": ["D3","F#3","A3","C#4"],
+    "C#m7b5": ["C#3","E3","G4","B4"], "F#7alt": ["F#3","A#3","E4","A4","D5"], "Bmin9": ["B2","D3","F#3","A3","C#4"], "E7alt": ["E3","G#3","D4","G4","C5"],
+    "Ab7#11": ["Ab3","C4","Gb4","Bb4","D5"]
+};
+
+// Database matching your strict counts (10 for 4-bars, 5 for 8-bars per genre)
+const DICTIONARY = {
+    rnb: {
+        4: [
+            ["Cmin9", "F13", "Bbmaj9", "Ebmaj7"],
+            ["Abmaj9", "G7alt", "Cmin11", "Cmin11"],
+            ["Fmin9", "Bb7", "Ebmaj9", "Abmaj9"],
+            ["Amin7b5", "D7b9", "Gmin7", "C7"],
+            ["Dmin9", "G13", "Cmaj9", "Fmaj7"],
+            ["Cmin9", "Abmaj9", "Dmin7b5", "G7alt"],
+            ["Bbmin7", "Eb9", "Abmaj9", "Dbmaj9"],
+            ["Amin9", "D7", "Gmin7", "C7"],
+            ["Emin7", "Amin9", "Dmin9", "G13"],
+            ["Cmin9", "C7#9", "Fmin9", "Bb7"]
+        ],
+        8: [
+            ["Cmin9", "F13", "Bbmaj9", "Ebmaj7", "Abmaj9", "Dmin7b5", "G7alt", "Cmin11"],
+            ["Dmin9", "G13", "Cmaj9", "Fmaj7", "Bmaj7", "Bbmin7", "Eb9", "Abmaj9"],
+            ["Amin9", "D7", "Gmin7", "C7", "Fmaj7", "Bbmaj7", "Emin7", "G13"],
+            ["Cmin11", "Fmin9", "Bb7", "Ebmaj9", "Abmaj9", "Amin7b5", "D7b9", "Gmin7"],
+            ["Bbmin7", "Eb9", "Abmaj9", "Dbmaj9", "Dmin7b5", "G7alt", "Cmin9", "C7#9"]
+        ]
+    },
+    trap: {
+        4: [
+            ["Amin", "Fmaj", "Dmin", "Emaj"],
+            ["Cmin", "Abmaj", "Fmin", "Gmaj"],
+            ["Emin", "Cmaj", "A3", "Bmin"], // Reusing note strings for classic dark vibe
+            ["Amin", "Emin", "Fmaj", "Emaj"],
+            ["Dmin", "Bb3", "Gmin", "Amin"],
+            ["Cmin", "Gmaj", "Abmaj", "Gmaj"],
+            ["Emin", "Bmin", "Cmaj", "Bmin"],
+            ["Phryg1", "Phryg2", "Phryg1", "Phryg2"],
+            ["G#min", "Emaj", "C#min", "D#min7b5"],
+            ["Amin", "Dmin", "Fmaj", "Emaj"]
+        ],
+        8: [
+            ["Amin", "Amin", "Fmaj", "Fmaj", "Dmin", "Dmin", "Emaj", "Emaj"],
+            ["Cmin", "Abmaj", "Fmin", "Gmaj", "Cmin", "Abmaj", "Fmin", "Gmaj"],
+            ["Emin", "Cmaj", "Bmin", "Bmin", "Emin", "Cmaj", "F#dim", "Emin"],
+            ["G#min", "Emaj", "C#min", "D#min7b5", "G#min", "Emaj", "A#maj", "G#min"],
+            ["Dmin", "Dmin", "Bb3", "Bb3", "Gmin", "Gmin", "Emaj", "Amin"]
+        ]
+    },
+    soul: {
+        4: [
+            ["Cmaj7", "Amin7", "Dmin7", "G7"],
+            ["Emin9", "A7#5", "D9", "G13sus"],
+            ["Fmaj9", "F#dim7", "Gmin9", "C9"],
+            ["Bbmaj7", "Am7", "Gm7", "C7b9"],
+            ["Cmaj7", "Fmaj7", "Emin7", "Amin7"],
+            ["Abmaj7", "Dbmaj7", "Bbm9", "Eb9"],
+            ["Cmaj7", "C7", "Fmaj9", "F#dim7"],
+            ["Dmin7", "G7", "Emin7", "Amin7"],
+            ["Fmaj9", "G13sus", "Emin9", "Amin9"],
+            ["Bbmaj7", "Eb9", "Abmaj7", "G7alt"]
+        ],
+        8: [
+            ["Cmaj7", "Amin7", "Dmin7", "G7", "Emin9", "A7#5", "D9", "G13sus"],
+            ["Fmaj9", "F#dim7", "Gmin9", "C9", "Bbmaj7", "Am7", "Gm7", "C7b9"],
+            ["Cmaj7", "Fmaj7", "Emin7", "Amin7", "Dmin7", "G7", "Cmaj7", "G13sus"],
+            ["Abmaj7", "Dbmaj7", "Bbm9", "Eb9", "Fmaj9", "Gmin9", "C9", "C7b9"],
+            ["Emin9", "Amin9", "Dmin9", "G13sus", "Fmaj9", "F#dim7", "Gmin9", "G7alt"]
+        ]
+    },
+    jazz: {
+        4: [
+            ["Dmin11", "G7alt", "Cmaj13", "Db7#11"],
+            ["Cmaj9#11", "Amin11", "D7alt", "G7alt"],
+            ["F#m7b5", "B7b9", "Emin11", "A7alt"],
+            ["Dmaj7", "C#m7b5", "F#7alt", "Bmin9"],
+            ["Bmin9", "E7alt", "Amin11", "D7alt"],
+            ["Gmaj7", "G7alt", "Cmaj9", "Db7#11"],
+            ["Dmin11", "G7alt", "Emin11", "A7alt"],
+            ["F#m7b5", "B7b9", "Bmin9", "E7alt"],
+            ["Cmaj13", "Ab7#11", "G7alt", "Db7#11"],
+            ["Amin11", "D7alt", "Gmaj7", "G7alt"]
+        ],
+        8: [
+            ["Dmin11", "G7alt", "Cmaj13", "Db7#11", "F#m7b5", "B7b9", "Emin11", "A7alt"],
+            ["Cmaj9#11", "Amin11", "D7alt", "G7alt", "Dmaj7", "C#m7b5", "F#7alt", "Bmin9"],
+            ["Bmin9", "E7alt", "Amin11", "D7alt", "Gmaj7", "Ab7#11", "G7alt", "Db7#11"],
+            ["F#m7b5", "B7b9", "Emin11", "A7alt", "Dmin11", "G7alt", "Cmaj13", "Cmaj13"],
+            ["Dmaj7", "F#7alt", "Bmin9", "E7alt", "Amin11", "D7alt", "Gmaj7", "G7alt"]
+        ]
+    }
+};
+
+document.getElementById('generate-btn').addEventListener('click', () => {
+    const genre = document.getElementById('genre-select').value;
+    const length = parseInt(document.getElementById('length-select').value);
+    
+    // Pick structural options from dictionary array
+    const pool = DICTIONARY[genre][length];
+    const randomIndex = Math.floor(Math.random() * pool.length);
+    const chosenProgression = pool[randomIndex];
+    
+    // Update UI text display
+    document.getElementById('progression-index').innerText = 
+        `${genre.toUpperCase()} - Option #${randomIndex + 1} (${length} Bars, 1 Chord/Bar)`;
+    document.getElementById('chord-display').innerText = chosenProgression.join('  ➔  ');
+    
+    // Create new MIDI file instance using MidiWriterJS
+    const track = new MidiWriter.Track();
+    track.setTempo(100); // 100 BPM standard middle ground
+    
+    // Build MIDI events for selected progression loop
+    chosenProgression.forEach(chordName => {
+        const notesArray = CHORDS[chordName] || ["C4"];
+        
+        // Duration "1" represents a whole note (1 full bar in 4/4 time)
+        const midiEvent = new MidiWriter.NoteEvent({
+            pitch: notesArray,
+            duration: '1'
+        });
+        track.addEvent(midiEvent);
+    });
+    
+    // Compile sequence to data uri format
+    const write = new MidiWriter.Writer(track);
+    const base64Midi = write.dataUri();
+    
+    // Attach to HTML Drag Element
+    const dragTarget = document.getElementById('drag-target');
+    dragTarget.href = base64Midi;
+    dragTarget.style.display = 'block';
+    
+    // Custom dynamically generated unique filename
+    dragTarget.download = `${genre}_${length}bar_progression_${randomIndex + 1}.mid`;
+});
+</script>
+
+</body>
+</html>
