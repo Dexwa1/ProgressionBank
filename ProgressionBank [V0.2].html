@@ -71,10 +71,28 @@
             color: white;
             font-weight: bold;
             cursor: pointer;
-            transition: background 0.2s;
+            transition: background 0.2s, background-color 0.2s;
             flex: 1;
         }
         button:hover { background-color: #cc1111; }
+        
+        /* Humanize Button States */
+        #humanize-btn.off {
+            background-color: #2a2a30;
+            color: #a0a0a5;
+            border: 1px solid #444;
+        }
+        #humanize-btn.off:hover {
+            background-color: #35353c;
+        }
+        #humanize-btn.on {
+            background-color: #2e7d32;
+            color: white;
+        }
+        #humanize-btn.on:hover {
+            background-color: #1b5e20;
+        }
+
         .display-box {
             background-color: #252529;
             padding: 20px;
@@ -90,7 +108,8 @@
             margin: 10px 0;
         }
         .meta-info { font-size: 14px; color: #aaa; }
-        #drag-target {
+        
+        #download-btn {
             display: none;
             margin-top: 25px;
             padding: 20px;
@@ -99,19 +118,20 @@
             font-weight: bold;
             border-radius: 8px;
             text-decoration: none;
-            cursor: grab;
+            cursor: pointer;
             box-shadow: 0 4px 15px rgba(255, 51, 51, 0.3);
-            transition: transform 0.1s;
+            transition: transform 0.1s, opacity 0.2s;
         }
-        #drag-target:active { cursor: grabbing; transform: scale(0.98); }
+        #download-btn:html:active { transform: scale(0.99); }
+        #download-btn:hover { opacity: 0.95; }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h1>Progression Bank V0.1</h1>
+    <h1>Progression Bank V0.2</h1>
     <hr class="divider">
-    <h2>40 Unique Progressions in the Bank (40 4 bar, 20 8 bar), (GITHUB LINK), Alternate Chords, Key Choices for the progressions and Velocities will come in V1.0</h2>
+    <h2>75 Unique Progressions in the Bank (50 4 bar, 25 8 bar), (GITHUB LINK), The current humanization does only each chord, this will be changed in a later update.</h2>
     
     <div class="control-group">
         <select id="genre-select">
@@ -127,14 +147,17 @@
         </select>
     </div>
 
-    <button id="generate-btn">Generate Progression</button>
+    <div class="control-group">
+        <button id="generate-btn">Generate Progression</button>
+        <button id="humanize-btn" class="off">Humanize: OFF</button>
+    </div>
 
     <div class="display-box">
         <div class="meta-info" id="progression-index">Select options and click generate</div>
         <div class="chord-list" id="chord-display">- - - -</div>
     </div>
 
-    <a id="drag-target" href="#" download="progression.mid"> Click to download the midi file!</a>
+    <a id="download-btn" href="#" download="progression.mid">Click to download the MIDI file!</a>
 </div>
 
 <script>
@@ -225,14 +248,29 @@ const DICTIONARY = {
             ["Cmaj7", "C7", "Fmaj9", "F#dim7"],
             ["Dmin7", "G7", "Emin7", "Amin7"],
             ["Fmaj9", "G13sus", "Emin9", "Amin9"],
-            ["Bbmaj7", "Eb9", "Abmaj7", "G7alt"]
+            ["Bbmaj7", "Eb9", "Abmaj7", "G7alt"],
+            ["Cmaj9", "Amin9", "Dmin9", "G13"],
+            ["Fmaj9", "Bb7", "Ebmaj9", "Abmaj9"],
+            ["Dmin9", "G13sus", "Cmaj9", "A7#5"],
+            ["Bbm9", "Eb9", "Abmaj7", "Dbmaj7"],
+            ["Cmin9", "F13", "Bbmaj9", "Ebmaj7"],
+            ["Emin9", "Amin9", "Dmin9", "G13sus"],
+            ["Fmaj9", "Emin7", "Dmin7", "Cmaj7"],
+            ["Gmin9", "C9", "Fmaj9", "F#dim7"],
+            ["Abmaj9", "G7alt", "Cmin9", "C7#9"],
+            ["Dmin11", "G7alt", "Cmaj13", "A7#5"]
         ],
         8: [
             ["Cmaj7", "Amin7", "Dmin7", "G7", "Emin9", "A7#5", "D9", "G13sus"],
             ["Fmaj9", "F#dim7", "Gmin9", "C9", "Bbmaj7", "Am7", "Gm7", "C7b9"],
             ["Cmaj7", "Fmaj7", "Emin7", "Amin7", "Dmin7", "G7", "Cmaj7", "G13sus"],
             ["Abmaj7", "Dbmaj7", "Bbm9", "Eb9", "Fmaj9", "Gmin9", "C9", "C7b9"],
-            ["Emin9", "Amin9", "Dmin9", "G13sus", "Fmaj9", "F#dim7", "Gmin9", "G7alt"]
+            ["Emin9", "Amin9", "Dmin9", "G13sus", "Fmaj9", "F#dim7", "Gmin9", "G7alt"],
+            ["Cmaj9", "Amin9", "Dmin9", "G13", "Emin9", "A7#5", "Dmin9", "G13sus"],
+            ["Bbm9", "Eb9", "Abmaj7", "Dbmaj7", "Fmaj9", "Gmin9", "C9", "C7b9"],
+            ["Cmaj7", "Amin7", "Dmin7", "G7", "Fmaj9", "F#dim7", "Gmin9", "C9"],
+            ["Dmin11", "G7alt", "Cmaj13", "A7#5", "Dmin9", "G13", "Cmaj9", "C7#9"],
+            ["Bbmaj7", "Am7", "Gm7", "C7b9", "Abmaj7", "Dbmaj7", "Bbm9", "Eb9"]
         ]
     },
     jazz: {
@@ -258,6 +296,20 @@ const DICTIONARY = {
     }
 };
 
+let isHumanized = false;
+
+const humanizeBtn = document.getElementById('humanize-btn');
+humanizeBtn.addEventListener('click', () => {
+    isHumanized = !isHumanized;
+    if (isHumanized) {
+        humanizeBtn.innerText = "Humanize: ON";
+        humanizeBtn.className = "on";
+    } else {
+        humanizeBtn.innerText = "Humanize: OFF";
+        humanizeBtn.className = "off";
+    }
+});
+
 document.getElementById('generate-btn').addEventListener('click', () => {
     const genre = document.getElementById('genre-select').value;
     const length = parseInt(document.getElementById('length-select').value);
@@ -268,7 +320,7 @@ document.getElementById('generate-btn').addEventListener('click', () => {
     
     document.getElementById('progression-index').innerText = 
         `${genre.toUpperCase()} - Option #${randomIndex + 1} (${length} Bars, 1 Chord/Bar)`;
-    document.getElementById('chord-display').innerText = chosenProgression.join('  ➔  ');
+    document.getElementById('chord-display').innerText = chosenProgression.join('   ➔   ');
     
     const track = new MidiWriter.Track();
     track.setTempo(90);
@@ -276,9 +328,18 @@ document.getElementById('generate-btn').addEventListener('click', () => {
     chosenProgression.forEach(chordName => {
         const notesArray = CHORDS[chordName] || ["C4"];
         
+        let computedVelocity;
+        
+        if (isHumanized) {
+            computedVelocity = Math.floor(Math.random() * (78 - 64 + 1)) + 64;
+        } else {
+            computedVelocity = 58;
+        }
+        
         const midiEvent = new MidiWriter.NoteEvent({
             pitch: notesArray,
-            duration: '1'
+            duration: '1',
+            velocity: computedVelocity
         });
         track.addEvent(midiEvent);
     });
@@ -286,11 +347,11 @@ document.getElementById('generate-btn').addEventListener('click', () => {
     const write = new MidiWriter.Writer(track);
     const base64Midi = write.dataUri();
     
-    const dragTarget = document.getElementById('drag-target');
-    dragTarget.href = base64Midi;
-    dragTarget.style.display = 'block';
+    const downloadBtn = document.getElementById('download-btn');
+    downloadBtn.href = base64Midi;
+    downloadBtn.style.display = 'block';
     
-    dragTarget.download = `${genre}_${length}bar_progression_${randomIndex + 1}.mid`;
+    downloadBtn.download = `${genre}_${length}bar_progression_${randomIndex + 1}.mid`;
 });
 </script>
 
